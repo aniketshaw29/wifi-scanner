@@ -80,13 +80,47 @@ describe('Phase 1 App Shell & AuthGate', () => {
           JSON.stringify({
             status: 'ok',
             database: 'ok',
-            version: '0.1.0',
-            phase: 1,
+            version: '0.2.0',
+            phase: 2,
             auth_configured: true,
             auto_scan_enabled: false,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         )
+      }
+      if (url.endsWith('/network/info')) {
+        return new Response(
+          JSON.stringify({
+            interface_name: 'en0',
+            local_ip: '192.168.1.45',
+            netmask: '255.255.255.0',
+            subnet: '192.168.1.0/24',
+            gateway: '192.168.1.1',
+            local_mac: '3c:22:fb:01:02:03',
+            ssid: null,
+            ssid_status: 'redacted_location_required',
+            is_wifi: true,
+            capabilities: {
+              bpf_available: false,
+              bpf_detail: 'Permission denied opening /dev/bpf0.',
+              preferred_method: 'os_arp_fallback',
+              warnings: ['Permission denied opening /dev/bpf0.'],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.endsWith('/scans/status')) {
+        return new Response(
+          JSON.stringify({ is_running: false, active_scan: null, latest_scan: null }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.endsWith('/scans/latest')) {
+        return new Response(JSON.stringify(null), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
       }
       return new Response(JSON.stringify({}), { status: 404 })
     })
@@ -102,7 +136,127 @@ describe('Phase 1 App Shell & AuthGate', () => {
     expect(screen.getByRole('link', { name: 'Network Settings' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Application Settings' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('API Online')).toBeInTheDocument())
+    expect(await screen.findByText('192.168.1.0/24')).toBeInTheDocument()
+    expect(screen.getByText('Unavailable (Location permission)')).toBeInTheDocument()
     expect(screen.getByText('No devices discovered yet')).toBeInTheDocument()
+  })
+
+  it('displays discovered devices and randomized MAC badges from latest scan', async () => {
+    mockFetchSequence((url) => {
+      if (url.endsWith('/auth/status')) {
+        return new Response(
+          JSON.stringify({ is_configured: true, is_authenticated: true }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.endsWith('/health')) {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            database: 'ok',
+            version: '0.2.0',
+            phase: 2,
+            auth_configured: true,
+            auto_scan_enabled: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.endsWith('/network/info')) {
+        return new Response(
+          JSON.stringify({
+            interface_name: 'en0',
+            local_ip: '192.168.1.45',
+            netmask: '255.255.255.0',
+            subnet: '192.168.1.0/24',
+            gateway: '192.168.1.1',
+            local_mac: '3c:22:fb:01:02:03',
+            ssid: 'LabWiFi',
+            ssid_status: 'available',
+            is_wifi: true,
+            capabilities: {
+              bpf_available: false,
+              bpf_detail: 'fallback',
+              preferred_method: 'os_arp_fallback',
+              warnings: [],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.endsWith('/scans/status')) {
+        return new Response(
+          JSON.stringify({ is_running: false, active_scan: null, latest_scan: null }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.endsWith('/scans/latest')) {
+        return new Response(
+          JSON.stringify({
+            scan: {
+              id: 1,
+              started_at: '2026-12-30T17:00:00Z',
+              completed_at: '2026-12-30T17:00:05Z',
+              subnet: '192.168.1.0/24',
+              interface_name: 'en0',
+              discovery_method: 'os_arp_fallback',
+              trigger: 'manual',
+              devices_discovered: 2,
+              new_unknown_count: 2,
+              status: 'completed',
+              error_message: null,
+              warning_message: null,
+            },
+            observations: [
+              {
+                id: 1,
+                device_id: 1,
+                name: null,
+                ip_address: '192.168.1.1',
+                mac_address: '04:d4:c4:0a:0b:0c',
+                hostname: 'router.local',
+                manufacturer: 'ASUSTek COMPUTER INC.',
+                is_randomized_mac: false,
+                is_provisional: false,
+                is_self: false,
+                is_known: false,
+                is_trusted: false,
+                status: 'online',
+                observed_at: '2026-12-30T17:00:05Z',
+                discovery_source: 'arp',
+              },
+              {
+                id: 2,
+                device_id: 2,
+                name: null,
+                ip_address: '192.168.1.25',
+                mac_address: 'da:a1:19:04:05:06',
+                hostname: null,
+                manufacturer: null,
+                is_randomized_mac: true,
+                is_provisional: false,
+                is_self: false,
+                is_known: false,
+                is_trusted: false,
+                status: 'online',
+                observed_at: '2026-12-30T17:00:05Z',
+                discovery_source: 'arp',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return new Response(JSON.stringify({}), { status: 404 })
+    })
+
+    renderApp()
+
+    expect(await screen.findByText('router.local')).toBeInTheDocument()
+    expect(screen.getByText('ASUSTek COMPUTER INC.')).toBeInTheDocument()
+    expect(screen.getByText('Private MAC')).toBeInTheDocument()
+    expect(screen.getByText('Randomized / Local MAC')).toBeInTheDocument()
+    expect(screen.getByText('LabWiFi')).toBeInTheDocument()
   })
 
   it('validates matching passcodes during first-run setup', async () => {

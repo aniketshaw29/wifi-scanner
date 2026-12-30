@@ -16,7 +16,7 @@ A 100% local web application for discovering, cataloging, and monitoring devices
 - Python 3.12+ and [`uv`](https://docs.astral.sh/uv/) (or standard `venv` + `pip`)
 - Node.js 20+ and `npm`
 
-## Quick Start (Phase 1)
+## Quick Start (Phase 2)
 
 ### 1. Backend
 
@@ -28,6 +28,16 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 Verify health: `http://127.0.0.1:8000/api/v1/health`
+
+### Refreshing the Offline OUI Database (Optional)
+
+The backend ships with a pre-compiled offline IEEE OUI vendor table at `backend/app/data/oui.json` (zero outbound calls at runtime). To refresh it manually later:
+
+```bash
+curl -fsSL https://standards-oui.ieee.org/oui/oui.csv -o /tmp/ieee_oui.csv
+uv run --directory backend python scripts/update_oui.py /tmp/ieee_oui.csv
+rm -f /tmp/ieee_oui.csv
+```
 
 ### 2. Frontend (in a second terminal)
 

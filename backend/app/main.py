@@ -10,9 +10,13 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import auth as auth_router
 from app.api.v1 import health as health_router
+from app.api.v1 import network as network_router
+from app.api.v1 import scans as scans_router
 from app.config import Settings, get_settings
 from app.db import create_db_engine, create_session_factory, seed_default_app_settings
 from app.services.auth_service import AuthService, LoginRateLimiter
+from app.services.discovery.engine import DiscoveryEngine
+from app.services.scan_runner import ScanRunner
 
 _UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -33,6 +37,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     session_factory = create_session_factory(engine)
     auth_service = AuthService(session_ttl_hours=app_settings.session_ttl_hours)
     login_limiter = LoginRateLimiter()
+    discovery_engine = DiscoveryEngine(max_scan_prefix_len=app_settings.max_scan_prefix_len)
+    scan_runner = ScanRunner(
+        engine=discovery_engine,
+        session_factory=session_factory,
+        max_scan_prefix_len=app_settings.max_scan_prefix_len,
+    )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -44,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 # Schema may not be migrated yet in isolated test scenarios.
                 logger.debug("Skipped default settings seed during startup", exc_info=True)
         yield
+        await scan_runner.shutdown()
         engine.dispose()
         logger.info("Shutting down %s", app_settings.app_name)
 
@@ -61,6 +72,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = session_factory
     app.state.auth_service = auth_service
     app.state.login_limiter = login_limiter
+    app.state.discovery_engine = discovery_engine
+    app.state.scan_runner = scan_runner
 
     app.add_middleware(
         CORSMiddleware,
@@ -101,6 +114,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health_router.router, prefix="/api/v1")
     app.include_router(auth_router.router, prefix="/api/v1")
+    app.include_router(network_router.router, prefix="/api/v1")
+    app.include_router(scans_router.router, prefix="/api/v1")
 
     _mount_frontend_if_built(app, app_settings.frontend_dist_dir)
     return app

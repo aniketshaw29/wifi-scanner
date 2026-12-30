@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Local Wi-Fi Network Scanner"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
     log_level: str = "INFO"

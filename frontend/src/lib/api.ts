@@ -18,6 +18,80 @@ export interface AuthActionResponse {
   message: string
 }
 
+export type DiscoveryMethod = 'scapy_arp' | 'os_arp_fallback'
+export type DiscoverySource = 'arp' | 'ping' | 'self' | 'manual'
+export type ScanStatus = 'running' | 'completed' | 'failed' | 'cancelled'
+export type ScanTrigger = 'manual' | 'scheduled'
+
+export interface NetworkCapabilitiesResponse {
+  bpf_available: boolean
+  bpf_detail: string
+  preferred_method: DiscoveryMethod
+  warnings: string[]
+}
+
+export interface NetworkInfoResponse {
+  interface_name: string
+  local_ip: string
+  netmask: string
+  subnet: string
+  gateway: string | null
+  local_mac: string | null
+  ssid: string | null
+  ssid_status:
+    | 'available'
+    | 'redacted_location_required'
+    | 'not_associated'
+    | 'not_wifi'
+    | 'unavailable'
+  is_wifi: boolean
+  capabilities: NetworkCapabilitiesResponse
+}
+
+export interface ScanSummaryResponse {
+  id: number
+  started_at: string
+  completed_at: string | null
+  subnet: string
+  interface_name: string | null
+  discovery_method: DiscoveryMethod | null
+  trigger: ScanTrigger
+  devices_discovered: number
+  new_unknown_count: number
+  status: ScanStatus
+  error_message: string | null
+  warning_message: string | null
+}
+
+export interface ScanStatusResponse {
+  is_running: boolean
+  active_scan: ScanSummaryResponse | null
+  latest_scan: ScanSummaryResponse | null
+}
+
+export interface ScanObservationResponse {
+  id: number
+  device_id: number
+  name: string | null
+  ip_address: string | null
+  mac_address: string | null
+  hostname: string | null
+  manufacturer: string | null
+  is_randomized_mac: boolean
+  is_provisional: boolean
+  is_self: boolean
+  is_known: boolean
+  is_trusted: boolean
+  status: string
+  observed_at: string
+  discovery_source: DiscoverySource
+}
+
+export interface ScanDetailResponse {
+  scan: ScanSummaryResponse
+  observations: ScanObservationResponse[]
+}
+
 export class ApiError extends Error {
   status: number
 
@@ -87,4 +161,12 @@ export const api = {
     request<AuthActionResponse>('/auth/logout', {
       method: 'POST',
     }),
+  getNetworkInfo: () => request<NetworkInfoResponse>('/network/info'),
+  triggerScan: (subnet?: string) =>
+    request<ScanSummaryResponse>('/scans/trigger', {
+      method: 'POST',
+      body: JSON.stringify(subnet ? { subnet } : {}),
+    }),
+  getScanStatus: () => request<ScanStatusResponse>('/scans/status'),
+  getLatestScan: () => request<ScanDetailResponse | null>('/scans/latest'),
 }

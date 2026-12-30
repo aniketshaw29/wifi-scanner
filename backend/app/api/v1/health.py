@@ -30,7 +30,7 @@ def health_check(
         status="ok",
         database="ok",
         version=settings.app_version,
-        phase=1,
+        phase=2,
         auth_configured=auth_service.is_configured(db),
         auto_scan_enabled=bool(app_settings.auto_scan_enabled) if app_settings else False,
     )

@@ -25,6 +25,7 @@ frontend/dist/
 frontend/dist-ssr/
 frontend/*.local
 coverage/
+*.tsbuildinfo
 
 # macOS / Editors
 .DS_Store
