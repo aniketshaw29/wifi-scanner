@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import auth as auth_router
+from app.api.v1 import devices as devices_router
 from app.api.v1 import health as health_router
 from app.api.v1 import network as network_router
 from app.api.v1 import scans as scans_router
@@ -116,6 +117,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router.router, prefix="/api/v1")
     app.include_router(network_router.router, prefix="/api/v1")
     app.include_router(scans_router.router, prefix="/api/v1")
+    app.include_router(devices_router.router, prefix="/api/v1")
 
     _mount_frontend_if_built(app, app_settings.frontend_dist_dir)
     return app

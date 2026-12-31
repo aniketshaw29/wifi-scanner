@@ -12,8 +12,8 @@ async def test_health_endpoint_and_security_headers(client):
     assert payload == {
         "status": "ok",
         "database": "ok",
-        "version": "0.2.0",
-        "phase": 2,
+        "version": "0.3.0",
+        "phase": 3,
         "auth_configured": False,
         "auto_scan_enabled": False,
     }
